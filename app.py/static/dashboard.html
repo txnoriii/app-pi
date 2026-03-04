@@ -1,0 +1,889 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>API Monitor</title>
+<link href="https://fonts.googleapis.com/css2?family=Space+Mono:wght@400;700&family=Syne:wght@400;600;800&display=swap" rel="stylesheet">
+<style>
+  :root {
+    --bg: #080b0f;
+    --surface: #0e1318;
+    --surface2: #141b22;
+    --border: #1e2a35;
+    --accent: #00e5ff;
+    --accent2: #ff6b35;
+    --accent3: #39ff6e;
+    --text: #e8f4f8;
+    --muted: #4a6070;
+    --danger: #ff3d5a;
+  }
+
+  * { margin: 0; padding: 0; box-sizing: border-box; }
+
+  body {
+    background: var(--bg);
+    color: var(--text);
+    font-family: 'Syne', sans-serif;
+    min-height: 100vh;
+    overflow-x: hidden;
+  }
+
+  /* Grid background */
+  body::before {
+    content: '';
+    position: fixed;
+    inset: 0;
+    background-image:
+      linear-gradient(rgba(0,229,255,0.03) 1px, transparent 1px),
+      linear-gradient(90deg, rgba(0,229,255,0.03) 1px, transparent 1px);
+    background-size: 40px 40px;
+    pointer-events: none;
+    z-index: 0;
+  }
+
+  /* Glow top */
+  body::after {
+    content: '';
+    position: fixed;
+    top: -200px;
+    left: 50%;
+    transform: translateX(-50%);
+    width: 600px;
+    height: 400px;
+    background: radial-gradient(ellipse, rgba(0,229,255,0.08) 0%, transparent 70%);
+    pointer-events: none;
+    z-index: 0;
+  }
+
+  .container {
+    position: relative;
+    z-index: 1;
+    max-width: 1200px;
+    margin: 0 auto;
+    padding: 0 24px 60px;
+  }
+
+  /* HEADER */
+  header {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    padding: 32px 0 40px;
+    border-bottom: 1px solid var(--border);
+    margin-bottom: 40px;
+  }
+
+  .logo {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+  }
+
+  .logo-icon {
+    width: 36px;
+    height: 36px;
+    border: 2px solid var(--accent);
+    border-radius: 8px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    position: relative;
+    overflow: hidden;
+  }
+
+  .logo-icon::before {
+    content: '';
+    position: absolute;
+    width: 12px;
+    height: 12px;
+    background: var(--accent);
+    border-radius: 50%;
+    animation: pulse 2s ease-in-out infinite;
+  }
+
+  @keyframes pulse {
+    0%, 100% { transform: scale(1); opacity: 1; }
+    50% { transform: scale(1.3); opacity: 0.6; }
+  }
+
+  .logo h1 {
+    font-size: 1.1rem;
+    font-weight: 800;
+    letter-spacing: 0.15em;
+    text-transform: uppercase;
+    color: var(--text);
+  }
+
+  .logo span {
+    font-family: 'Space Mono', monospace;
+    font-size: 0.65rem;
+    color: var(--muted);
+    display: block;
+    letter-spacing: 0.1em;
+  }
+
+  .header-right {
+    display: flex;
+    align-items: center;
+    gap: 20px;
+  }
+
+  .status-badge {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    font-family: 'Space Mono', monospace;
+    font-size: 0.7rem;
+    color: var(--accent3);
+    letter-spacing: 0.05em;
+  }
+
+  .status-dot {
+    width: 8px;
+    height: 8px;
+    background: var(--accent3);
+    border-radius: 50%;
+    animation: blink 1.5s ease-in-out infinite;
+  }
+
+  @keyframes blink {
+    0%, 100% { opacity: 1; }
+    50% { opacity: 0.2; }
+  }
+
+  .btn-refresh {
+    background: transparent;
+    border: 1px solid var(--border);
+    color: var(--muted);
+    padding: 8px 16px;
+    border-radius: 6px;
+    font-family: 'Space Mono', monospace;
+    font-size: 0.7rem;
+    letter-spacing: 0.08em;
+    cursor: pointer;
+    transition: all 0.2s;
+    text-transform: uppercase;
+  }
+
+  .btn-refresh:hover {
+    border-color: var(--accent);
+    color: var(--accent);
+  }
+
+  /* STATS ROW */
+  .stats-row {
+    display: grid;
+    grid-template-columns: repeat(4, 1fr);
+    gap: 16px;
+    margin-bottom: 40px;
+  }
+
+  .stat-card {
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: 12px;
+    padding: 20px;
+    position: relative;
+    overflow: hidden;
+    opacity: 0;
+    transform: translateY(20px);
+    animation: fadeUp 0.5s forwards;
+  }
+
+  .stat-card:nth-child(1) { animation-delay: 0.1s; }
+  .stat-card:nth-child(2) { animation-delay: 0.2s; }
+  .stat-card:nth-child(3) { animation-delay: 0.3s; }
+  .stat-card:nth-child(4) { animation-delay: 0.4s; }
+
+  @keyframes fadeUp {
+    to { opacity: 1; transform: translateY(0); }
+  }
+
+  .stat-card::before {
+    content: '';
+    position: absolute;
+    top: 0; left: 0; right: 0;
+    height: 2px;
+  }
+
+  .stat-card.cyan::before  { background: var(--accent); }
+  .stat-card.orange::before { background: var(--accent2); }
+  .stat-card.green::before  { background: var(--accent3); }
+  .stat-card.red::before    { background: var(--danger); }
+
+  .stat-label {
+    font-family: 'Space Mono', monospace;
+    font-size: 0.62rem;
+    color: var(--muted);
+    letter-spacing: 0.12em;
+    text-transform: uppercase;
+    margin-bottom: 10px;
+  }
+
+  .stat-value {
+    font-size: 1.8rem;
+    font-weight: 800;
+    line-height: 1;
+    margin-bottom: 4px;
+  }
+
+  .stat-card.cyan .stat-value  { color: var(--accent); }
+  .stat-card.orange .stat-value { color: var(--accent2); }
+  .stat-card.green .stat-value  { color: var(--accent3); }
+  .stat-card.red .stat-value    { color: var(--danger); }
+
+  .stat-sub {
+    font-family: 'Space Mono', monospace;
+    font-size: 0.62rem;
+    color: var(--muted);
+  }
+
+  /* MAIN GRID */
+  .main-grid {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 24px;
+    margin-bottom: 24px;
+  }
+
+  /* PANEL */
+  .panel {
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: 16px;
+    overflow: hidden;
+    opacity: 0;
+    transform: translateY(20px);
+    animation: fadeUp 0.5s forwards;
+    animation-delay: 0.5s;
+  }
+
+  .panel:nth-child(2) { animation-delay: 0.6s; }
+
+  .panel-header {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    padding: 18px 22px;
+    border-bottom: 1px solid var(--border);
+    background: var(--surface2);
+  }
+
+  .panel-title {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+  }
+
+  .panel-dot {
+    width: 10px;
+    height: 10px;
+    border-radius: 50%;
+  }
+
+  .panel-title h2 {
+    font-size: 0.8rem;
+    font-weight: 700;
+    letter-spacing: 0.12em;
+    text-transform: uppercase;
+  }
+
+  .panel-badge {
+    font-family: 'Space Mono', monospace;
+    font-size: 0.6rem;
+    padding: 3px 10px;
+    border-radius: 20px;
+    letter-spacing: 0.08em;
+  }
+
+  /* SERVER LOCAL — cyan */
+  .panel.local .panel-dot { background: var(--accent); }
+  .panel.local .panel-title h2 { color: var(--accent); }
+  .panel.local .panel-badge {
+    background: rgba(0,229,255,0.1);
+    color: var(--accent);
+    border: 1px solid rgba(0,229,255,0.3);
+  }
+
+  /* SERVER EXTERNO — orange */
+  .panel.externo .panel-dot { background: var(--accent2); }
+  .panel.externo .panel-title h2 { color: var(--accent2); }
+  .panel.externo .panel-badge {
+    background: rgba(255,107,53,0.1);
+    color: var(--accent2);
+    border: 1px solid rgba(255,107,53,0.3);
+  }
+
+  .panel-body {
+    padding: 0;
+    max-height: 420px;
+    overflow-y: auto;
+  }
+
+  .panel-body::-webkit-scrollbar { width: 4px; }
+  .panel-body::-webkit-scrollbar-track { background: transparent; }
+  .panel-body::-webkit-scrollbar-thumb { background: var(--border); border-radius: 2px; }
+
+  /* ENTRY */
+  .entry {
+    border-bottom: 1px solid var(--border);
+    padding: 16px 22px;
+    transition: background 0.15s;
+  }
+
+  .entry:last-child { border-bottom: none; }
+  .entry:hover { background: var(--surface2); }
+
+  .entry-top {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    margin-bottom: 10px;
+  }
+
+  .entry-index {
+    font-family: 'Space Mono', monospace;
+    font-size: 0.6rem;
+    color: var(--muted);
+    letter-spacing: 0.1em;
+  }
+
+  .entry-date {
+    font-family: 'Space Mono', monospace;
+    font-size: 0.62rem;
+    color: var(--muted);
+  }
+
+  .entry-fields {
+    display: grid;
+    gap: 6px;
+  }
+
+  .field-row {
+    display: flex;
+    align-items: baseline;
+    gap: 8px;
+  }
+
+  .field-key {
+    font-family: 'Space Mono', monospace;
+    font-size: 0.6rem;
+    color: var(--muted);
+    text-transform: uppercase;
+    letter-spacing: 0.08em;
+    min-width: 80px;
+    flex-shrink: 0;
+  }
+
+  .field-val {
+    font-family: 'Space Mono', monospace;
+    font-size: 0.72rem;
+    color: var(--text);
+    word-break: break-all;
+  }
+
+  .field-val.highlight-cyan  { color: var(--accent); }
+  .field-val.highlight-orange { color: var(--accent2); }
+  .field-val.highlight-green  { color: var(--accent3); }
+
+  /* BITCOIN PANEL — full width */
+  .panel.bitcoin {
+    animation-delay: 0.7s;
+    grid-column: 1 / -1;
+  }
+
+  .panel.bitcoin .panel-dot { background: var(--accent3); }
+  .panel.bitcoin .panel-title h2 { color: var(--accent3); }
+  .panel.bitcoin .panel-badge {
+    background: rgba(57,255,110,0.1);
+    color: var(--accent3);
+    border: 1px solid rgba(57,255,110,0.3);
+  }
+
+  .btc-grid {
+    display: grid;
+    grid-template-columns: repeat(3, 1fr);
+    gap: 0;
+  }
+
+  .btc-block {
+    padding: 24px 28px;
+    border-right: 1px solid var(--border);
+  }
+
+  .btc-block:last-child { border-right: none; }
+
+  .btc-label {
+    font-family: 'Space Mono', monospace;
+    font-size: 0.6rem;
+    color: var(--muted);
+    letter-spacing: 0.1em;
+    text-transform: uppercase;
+    margin-bottom: 10px;
+  }
+
+  .btc-value {
+    font-size: 1.6rem;
+    font-weight: 800;
+    color: var(--accent3);
+    line-height: 1;
+    margin-bottom: 6px;
+  }
+
+  .btc-sub {
+    font-family: 'Space Mono', monospace;
+    font-size: 0.62rem;
+    color: var(--muted);
+  }
+
+  /* EMPTY STATE */
+  .empty {
+    padding: 48px 22px;
+    text-align: center;
+  }
+
+  .empty-icon {
+    font-size: 2rem;
+    margin-bottom: 12px;
+    opacity: 0.3;
+  }
+
+  .empty p {
+    font-family: 'Space Mono', monospace;
+    font-size: 0.7rem;
+    color: var(--muted);
+    margin-bottom: 16px;
+  }
+
+  .btn-fetch {
+    display: inline-flex;
+    align-items: center;
+    gap: 8px;
+    padding: 10px 20px;
+    border-radius: 8px;
+    font-family: 'Space Mono', monospace;
+    font-size: 0.7rem;
+    letter-spacing: 0.08em;
+    cursor: pointer;
+    transition: all 0.2s;
+    text-transform: uppercase;
+    border: none;
+  }
+
+  .btn-fetch.cyan {
+    background: rgba(0,229,255,0.1);
+    color: var(--accent);
+    border: 1px solid rgba(0,229,255,0.3);
+  }
+
+  .btn-fetch.cyan:hover {
+    background: rgba(0,229,255,0.2);
+  }
+
+  .btn-fetch.orange {
+    background: rgba(255,107,53,0.1);
+    color: var(--accent2);
+    border: 1px solid rgba(255,107,53,0.3);
+  }
+
+  .btn-fetch.orange:hover {
+    background: rgba(255,107,53,0.2);
+  }
+
+  .btn-fetch.green {
+    background: rgba(57,255,110,0.1);
+    color: var(--accent3);
+    border: 1px solid rgba(57,255,110,0.3);
+  }
+
+  .btn-fetch.green:hover {
+    background: rgba(57,255,110,0.2);
+  }
+
+  /* SPINNER */
+  .spinner {
+    display: inline-block;
+    width: 12px;
+    height: 12px;
+    border: 2px solid transparent;
+    border-top-color: currentColor;
+    border-radius: 50%;
+    animation: spin 0.7s linear infinite;
+  }
+
+  @keyframes spin { to { transform: rotate(360deg); } }
+
+  /* ERROR */
+  .error-msg {
+    padding: 16px 22px;
+    font-family: 'Space Mono', monospace;
+    font-size: 0.68rem;
+    color: var(--danger);
+    display: flex;
+    align-items: center;
+    gap: 8px;
+  }
+
+  /* FOOTER */
+  footer {
+    margin-top: 48px;
+    padding-top: 20px;
+    border-top: 1px solid var(--border);
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+  }
+
+  footer span {
+    font-family: 'Space Mono', monospace;
+    font-size: 0.6rem;
+    color: var(--muted);
+    letter-spacing: 0.08em;
+  }
+
+  #last-update {
+    color: var(--muted);
+  }
+</style>
+</head>
+<body>
+<div class="container">
+
+  <!-- HEADER -->
+  <header>
+    <div class="logo">
+      <div class="logo-icon"></div>
+      <div>
+        <h1>API Monitor</h1>
+        <span>localhost:5000 — dashboard v1.0</span>
+      </div>
+    </div>
+    <div class="header-right">
+      <div class="status-badge">
+        <span class="status-dot"></span>
+        <span>SERVIDOR ACTIVO</span>
+      </div>
+      <button class="btn-refresh" onclick="refreshAll()">↻ Actualizar todo</button>
+    </div>
+  </header>
+
+  <!-- STATS -->
+  <div class="stats-row">
+    <div class="stat-card cyan">
+      <div class="stat-label">Registros Locales</div>
+      <div class="stat-value" id="count-local">—</div>
+      <div class="stat-sub">Tu servidor</div>
+    </div>
+    <div class="stat-card orange">
+      <div class="stat-label">Registros Externos</div>
+      <div class="stat-value" id="count-externo">—</div>
+      <div class="stat-sub">APIs de terceros</div>
+    </div>
+    <div class="stat-card green">
+      <div class="stat-label">Bitcoin USD</div>
+      <div class="stat-value" id="stat-btc">—</div>
+      <div class="stat-sub">CoinGecko</div>
+    </div>
+    <div class="stat-card red">
+      <div class="stat-label">Estado API</div>
+      <div class="stat-value" id="stat-status" style="font-size:1.1rem">CARGANDO</div>
+      <div class="stat-sub">Flask backend</div>
+    </div>
+  </div>
+
+  <!-- MAIN PANELS: LOCAL + EXTERNO -->
+  <div class="main-grid">
+
+    <!-- LOCAL -->
+    <div class="panel local">
+      <div class="panel-header">
+        <div class="panel-title">
+          <span class="panel-dot"></span>
+          <h2>Servidor Local</h2>
+        </div>
+        <div style="display:flex;gap:8px;align-items:center">
+          <span class="panel-badge" id="badge-local">0 registros</span>
+          <button class="btn-fetch cyan" onclick="guardarLocal()">
+            <span id="icon-local">+</span> Guardar
+          </button>
+        </div>
+      </div>
+      <div class="panel-body" id="body-local">
+        <div class="empty">
+          <div class="empty-icon">📡</div>
+          <p>No hay datos locales aún</p>
+          <button class="btn-fetch cyan" onclick="guardarLocal()">+ Registrar acceso</button>
+        </div>
+      </div>
+    </div>
+
+    <!-- EXTERNO -->
+    <div class="panel externo">
+      <div class="panel-header">
+        <div class="panel-title">
+          <span class="panel-dot"></span>
+          <h2>Servidores Externos</h2>
+        </div>
+        <div style="display:flex;gap:8px;align-items:center">
+          <span class="panel-badge" id="badge-externo">0 registros</span>
+          <button class="btn-fetch orange" onclick="guardarExterno()">
+            <span id="icon-externo">+</span> Guardar
+          </button>
+        </div>
+      </div>
+      <div class="panel-body" id="body-externo">
+        <div class="empty">
+          <div class="empty-icon">🌐</div>
+          <p>No hay datos externos aún</p>
+          <button class="btn-fetch orange" onclick="guardarExterno()">+ Obtener precio</button>
+        </div>
+      </div>
+    </div>
+
+  </div>
+
+  <!-- BITCOIN PANEL -->
+  <div class="main-grid" style="grid-template-columns:1fr">
+    <div class="panel bitcoin">
+      <div class="panel-header">
+        <div class="panel-title">
+          <span class="panel-dot"></span>
+          <h2>Bitcoin — Precio en Vivo</h2>
+        </div>
+        <div style="display:flex;gap:8px;align-items:center">
+          <span class="panel-badge">CoinGecko API</span>
+          <button class="btn-fetch green" onclick="loadBitcoin()">
+            <span id="icon-btc">↻</span> Consultar
+          </button>
+        </div>
+      </div>
+      <div id="btc-content">
+        <div class="empty">
+          <div class="empty-icon">₿</div>
+          <p>Precio Bitcoin no cargado</p>
+          <button class="btn-fetch green" onclick="loadBitcoin()">↻ Consultar precio</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <footer>
+    <span>API MONITOR — FLASK v3 + ANGULAR STACK</span>
+    <span id="last-update">Última actualización: —</span>
+  </footer>
+
+</div>
+
+<script>
+  const BASE = 'http://127.0.0.1:5000';
+
+  function ts() {
+    return new Date().toLocaleTimeString('es-MX', { hour: '2-digit', minute: '2-digit', second: '2-digit' });
+  }
+
+  function setLastUpdate() {
+    document.getElementById('last-update').textContent = `Última actualización: ${ts()}`;
+  }
+
+  // ─── RENDER LOCAL ───────────────────────────────
+  function renderLocal(datos) {
+    const body = document.getElementById('body-local');
+    document.getElementById('count-local').textContent = datos.length;
+    document.getElementById('badge-local').textContent = `${datos.length} registros`;
+
+    if (!datos.length) {
+      body.innerHTML = `<div class="empty"><div class="empty-icon">📡</div><p>No hay datos locales aún</p><button class="btn-fetch cyan" onclick="guardarLocal()">+ Registrar acceso</button></div>`;
+      return;
+    }
+
+    body.innerHTML = [...datos].reverse().map((d, i) => `
+      <div class="entry">
+        <div class="entry-top">
+          <span class="entry-index">#${String(datos.length - i).padStart(3,'0')}</span>
+          <span class="entry-date">${d.fecha}</span>
+        </div>
+        <div class="entry-fields">
+          <div class="field-row">
+            <span class="field-key">IP</span>
+            <span class="field-val highlight-cyan">${d.ip_cliente}</span>
+          </div>
+          <div class="field-row">
+            <span class="field-key">Sistema</span>
+            <span class="field-val">${d.sistema_operativo}</span>
+          </div>
+          <div class="field-row">
+            <span class="field-key">Mensaje</span>
+            <span class="field-val">${d.mensaje}</span>
+          </div>
+        </div>
+      </div>
+    `).join('');
+  }
+
+  // ─── RENDER EXTERNO ─────────────────────────────
+  function renderExterno(datos) {
+    const body = document.getElementById('body-externo');
+    document.getElementById('count-externo').textContent = datos.length;
+    document.getElementById('badge-externo').textContent = `${datos.length} registros`;
+
+    if (!datos.length) {
+      body.innerHTML = `<div class="empty"><div class="empty-icon">🌐</div><p>No hay datos externos aún</p><button class="btn-fetch orange" onclick="guardarExterno()">+ Obtener precio</button></div>`;
+      return;
+    }
+
+    body.innerHTML = [...datos].reverse().map((d, i) => {
+      const bpi = d.datos?.bpi;
+      const usd = bpi?.USD?.rate || '—';
+      const eur = bpi?.EUR?.rate || '—';
+      return `
+        <div class="entry">
+          <div class="entry-top">
+            <span class="entry-index">#${String(datos.length - i).padStart(3,'0')}</span>
+            <span class="entry-date">${d.fecha}</span>
+          </div>
+          <div class="entry-fields">
+            <div class="field-row">
+              <span class="field-key">Origen</span>
+              <span class="field-val highlight-orange">${d.origen}</span>
+            </div>
+            <div class="field-row">
+              <span class="field-key">BTC/USD</span>
+              <span class="field-val highlight-green">$${usd}</span>
+            </div>
+            <div class="field-row">
+              <span class="field-key">BTC/EUR</span>
+              <span class="field-val">€${eur}</span>
+            </div>
+          </div>
+        </div>
+      `;
+    }).join('');
+  }
+
+  // ─── RENDER BITCOIN ─────────────────────────────
+  function renderBitcoin(datos) {
+    const btc = datos?.bitcoin;
+    if (!btc) return;
+
+    document.getElementById('stat-btc').textContent = `$${btc.usd?.toLocaleString('en-US') || '—'}`;
+
+    document.getElementById('btc-content').innerHTML = `
+      <div class="btc-grid">
+        <div class="btc-block">
+          <div class="btc-label">Precio USD</div>
+          <div class="btc-value">$${btc.usd?.toLocaleString('en-US') || '—'}</div>
+          <div class="btc-sub">Dólares americanos</div>
+        </div>
+        <div class="btc-block">
+          <div class="btc-label">Fuente</div>
+          <div class="btc-value" style="font-size:1rem;margin-top:8px">CoinGecko</div>
+          <div class="btc-sub">coingecko.com/api/v3</div>
+        </div>
+        <div class="btc-block">
+          <div class="btc-label">Consultado</div>
+          <div class="btc-value" style="font-size:1rem;margin-top:8px">${ts()}</div>
+          <div class="btc-sub">Hora local</div>
+        </div>
+      </div>
+    `;
+  }
+
+  // ─── LOADING STATE ──────────────────────────────
+  function setLoading(iconId, loading) {
+    const el = document.getElementById(iconId);
+    if (!el) return;
+    el.innerHTML = loading ? '<span class="spinner"></span>' : (iconId === 'icon-btc' ? '↻' : '+');
+  }
+
+  function setError(bodyId, msg) {
+    document.getElementById(bodyId).innerHTML = `<div class="error-msg">⚠ ${msg}</div>`;
+  }
+
+  // ─── ACCIONES ───────────────────────────────────
+  async function loadLocal() {
+    try {
+      const r = await fetch(`${BASE}/ver_local`);
+      const j = await r.json();
+      renderLocal(j.datos || []);
+    } catch(e) {
+      setError('body-local', 'No se puede conectar al servidor Flask');
+    }
+  }
+
+  async function loadExterno() {
+    try {
+      const r = await fetch(`${BASE}/ver_externo`);
+      const j = await r.json();
+      renderExterno(j.datos || []);
+    } catch(e) {
+      setError('body-externo', 'No se puede conectar al servidor Flask');
+    }
+  }
+
+  async function loadBitcoin() {
+    setLoading('icon-btc', true);
+    try {
+      const r = await fetch(`${BASE}/precio_bitcoin`);
+      const j = await r.json();
+      renderBitcoin(j.datos);
+    } catch(e) {
+      document.getElementById('btc-content').innerHTML = `<div class="error-msg">⚠ Error al obtener precio de Bitcoin</div>`;
+    } finally {
+      setLoading('icon-btc', false);
+    }
+  }
+
+  async function guardarLocal() {
+    setLoading('icon-local', true);
+    try {
+      await fetch(`${BASE}/guardar_local`, { method: 'POST' });
+      await loadLocal();
+    } catch(e) {
+      setError('body-local', 'Error al guardar dato local');
+    } finally {
+      setLoading('icon-local', false);
+    }
+    setLastUpdate();
+  }
+
+  async function guardarExterno() {
+    setLoading('icon-externo', true);
+    try {
+      await fetch(`${BASE}/guardar_externo`, { method: 'POST' });
+      await loadExterno();
+    } catch(e) {
+      setError('body-externo', 'Error al guardar dato externo');
+    } finally {
+      setLoading('icon-externo', false);
+    }
+    setLastUpdate();
+  }
+
+  async function checkStatus() {
+    try {
+      const r = await fetch(`${BASE}/`);
+      const j = await r.json();
+      const el = document.getElementById('stat-status');
+      el.textContent = 'OK';
+      el.style.color = 'var(--accent3)';
+      el.style.fontSize = '1.8rem';
+    } catch(e) {
+      const el = document.getElementById('stat-status');
+      el.textContent = 'OFFLINE';
+      el.style.color = 'var(--danger)';
+    }
+  }
+
+  async function refreshAll() {
+    await Promise.all([checkStatus(), loadLocal(), loadExterno(), loadBitcoin()]);
+    setLastUpdate();
+  }
+
+  // Init
+  refreshAll();
+  // Auto-refresh cada 30 segundos
+  setInterval(refreshAll, 30000);
+</script>
+</body>
+</html>
